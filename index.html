@@ -67,8 +67,9 @@
       </form>
       <p class="or">or <a href="#quote">get a quote</a></p>
     </div>
-    <div class="stage" aria-label="MOOVE shipping container hanging from crane chains">
+    <div class="stage" aria-label="MOOVE shipping container hanging from crane chains. Drag to swing it.">
       <canvas id="c3d"></canvas>
+      <span class="drag-hint">Drag to swing</span>
       <img src="assets/container.png" alt="" class="stage-fallback">
     </div>
   </div>
@@ -123,7 +124,7 @@
 <!-- ZOOM MAP -->
 <section class="zoom" id="locate">
   <div class="zoom-pin">
-    <video id="zvid" src="assets/map-zoom.mp4" poster="assets/map-poster.jpg" muted playsinline preload="auto" aria-hidden="true"></video>
+    <canvas id="zmap" aria-hidden="true"></canvas>
     <div class="z-shade"></div>
     <div class="z-grid" aria-hidden="true">
       <i class="v" style="left:22%"></i><i class="v" style="left:50%"></i><i class="v" style="left:77%"></i>

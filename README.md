@@ -4,7 +4,8 @@ Landing page concept for MOOVE, a global logistics brand: parcels, freight and v
 
 **Highlights**
 - 3D shipping container hanging from crane chains (Three.js), swinging as you scroll
-- Scroll-driven satellite zoom from continent to street level
+- Scroll-driven satellite zoom from continent to street level (image sequence)
+- Drag the container to swing it, on desktop and mobile
 - Interactive dotted globe with live trade lanes
 - Pinned services scene, bento grids and layered parallax (GSAP + Lenis)
 

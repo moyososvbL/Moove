@@ -194,7 +194,8 @@ function build() {
   }
 
   // ---------- motion ----------
-  const st = { drop: reduce ? 0 : 7, dropV: 0, swing: reduce ? 0 : 0.0, swingV: 0, lastY: scrollY, lift: 0, yaw: -0.62 };
+  const st = { drop: reduce ? 0 : 7, dropV: 0, swing: 0, swingV: 0, lastY: scrollY, lift: 0, yaw: -0.62, dYaw: 0, dLift: 0 };
+  let drag = null;
   let running = false, idle = 0, last = performance.now();
   function wake() { idle = 0; if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
   function tick(now) {
@@ -210,19 +211,41 @@ function build() {
     st.lift += (tLift - st.lift) * Math.min(1, dt * 6);
     st.yaw += (tYaw - st.yaw) * Math.min(1, dt * 6);
 
-    pivot.position.y = pivotY + st.drop + st.lift;
+    if (!drag) { st.dYaw += -st.dYaw * Math.min(1, dt * 1.6); st.dLift += -st.dLift * Math.min(1, dt * 2.2); }
+    st.swing = Math.max(-0.55, Math.min(0.55, st.swing));
+    pivot.position.y = pivotY + st.drop + st.lift + st.dLift;
     pivot.rotation.z = st.swing;
     pivot.rotation.x = st.swing * 0.35;
-    pivot.rotation.y = st.yaw;
+    pivot.rotation.y = st.yaw + st.dYaw;
     const h = Math.max(0, st.drop + st.lift);
     shadow.material.opacity = Math.max(0, 0.9 - h * 0.25);
     shadow.scale.setScalar(1 + h * 0.12);
 
     renderer.render(scene, camera);
-    const moving = Math.abs(st.dropV) + Math.abs(st.swingV) + Math.abs(dy) + Math.abs(tLift - st.lift) > 0.0004 || Math.abs(st.drop) > 0.001;
+    const moving = !!drag || Math.abs(st.dropV) + Math.abs(st.swingV) + Math.abs(dy) + Math.abs(tLift - st.lift) + Math.abs(st.dYaw) + Math.abs(st.dLift) > 0.0004 || Math.abs(st.drop) > 0.001;
     idle = moving ? 0 : idle + 1;
     if (idle < 30) requestAnimationFrame(tick); else running = false;
   }
+  // Drag: grab the container and fling it; it swings on its chains and settles
+  canvas.addEventListener('pointerdown', e => {
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId);
+    stage.classList.add('dragged'); wake();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    st.swingV += dx * 0.0035;
+    st.dYaw = Math.max(-1.2, Math.min(1.2, st.dYaw + dx * 0.006));
+    if (e.pointerType === 'mouse') st.dLift = Math.max(-0.8, Math.min(0.8, st.dLift - dy * 0.006));
+    wake();
+  });
+  const end = e => { if (drag && (!e || e.pointerId === drag.id)) { drag = null; wake(); } };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('lostpointercapture', end);
+
   addEventListener('resize', size);
   addEventListener('scroll', wake, { passive: true });
   size();

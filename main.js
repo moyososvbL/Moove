@@ -44,7 +44,7 @@
   ];
   hubs.forEach(h => {
     const el = document.createElement('div');
-    el.className = 'hub' + (h.hq ? ' hq' : '');
+    el.className = 'hub' + (h.hq ? ' hq' : '') + (h.c === 'BOM' || h.c === 'SHA' ? ' hide-m' : '');
     el.innerHTML = `<b>${h.c}</b><span><small>${h.n}</small><small>${h.s}</small></span>`;
     labelsEl.appendChild(el);
     h.el = el;
@@ -151,8 +151,10 @@
     return;
   }
   gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true });
+  const isTouch = matchMedia('(pointer: coarse)').matches;
 
-  const lenis = new Lenis({ lerp: 0.1 });
+  const lenis = new Lenis({ lerp: 0.1, syncTouch: false });
   lenis.on('scroll', e => { ScrollTrigger.update(); onScroll(e.scroll); });
   gsap.ticker.add(t => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -171,11 +173,6 @@
       gsap.to(o, { v: end, duration: 1.4, ease: 'power2.out', onUpdate: () => el.textContent = Math.round(o.v) + suf });
     }), 1.2);
 
-  // Bento: vehicles drift sideways as the cards pass
-  document.querySelectorAll('[data-px]').forEach(el => gsap.fromTo(el, { xPercent: +el.dataset.px }, { xPercent: -(+el.dataset.px) * 0.4, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
-  // Photos inside cards move slower than the card
-  document.querySelectorAll('[data-py]').forEach(el => gsap.fromTo(el, { yPercent: -(+el.dataset.py) }, { yPercent: +el.dataset.py, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
-
   // Parallax inside framed photos
   document.querySelectorAll('.par').forEach(img => {
     gsap.fromTo(img, { yPercent: -(+img.dataset.speed || 8) }, { yPercent: +img.dataset.speed || 8, ease: 'none', scrollTrigger: { trigger: img.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } });
@@ -192,16 +189,33 @@
   });
 
   // Map zoom: scroll drives the video and the overlay
-  const zv = document.getElementById('zvid');
+  // Map frames: an image sequence drawn on canvas (works on every phone and host)
+  const zCan = document.getElementById('zmap'), zCtx = zCan.getContext('2d');
+  const ZN = 92, zDir = innerWidth < 760 ? 'm' : 'd', zImgs = new Array(ZN);
+  let zFrame = 0;
+  const zPath = i => `assets/map/${zDir}/${String(i + 1).padStart(3, '0')}.jpg`;
+  function zSize() { const r = Math.min(devicePixelRatio || 1, 2); zCan.width = zCan.clientWidth * r; zCan.height = zCan.clientHeight * r; zDraw(); }
+  function zNearest(i) { for (let d = 0; d < ZN; d++) { if (zImgs[i - d] && zImgs[i - d].complete && zImgs[i - d].naturalWidth) return zImgs[i - d]; if (zImgs[i + d] && zImgs[i + d].complete && zImgs[i + d].naturalWidth) return zImgs[i + d]; } return null; }
+  function zDraw() {
+    const im = zNearest(zFrame); if (!im) return;
+    const W = zCan.width, H = zCan.height, s = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+    const w = im.naturalWidth * s, h = im.naturalHeight * s;
+    zCtx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  function zLoad(i) { const im = new Image(); im.decoding = 'async'; im.onload = () => { if (Math.abs(i - zFrame) < 3) zDraw(); }; im.src = zPath(i); zImgs[i] = im; }
+  zLoad(0);
+  // load the rest once the section is near
+  ScrollTrigger.create({ trigger: '.zoom', start: 'top 250%', once: true, onEnter: () => { for (let i = 1; i < ZN; i++) setTimeout(() => zLoad(i), i * 12); } });
+  addEventListener('resize', zSize);
+  requestAnimationFrame(zSize);
   const zName = document.getElementById('zName'), zLL = document.getElementById('zLL'), zAlt = document.getElementById('zAlt');
   const stages = [[0, 'AFRICA'], [0.22, 'WEST AFRICA'], [0.45, 'NIGERIA'], [0.66, 'LAGOS'], [0.86, 'LEKKI PHASE 1']];
   const cells = [[[50, 19, 27, 16], [77, 35, 23, 19]], [[22, 35, 28, 19], [50, 54, 27, 8]], [[50, 35, 27, 19], [77, 54, 23, 8]], [[22, 54, 28, 8], [50, 62, 27, 6]], [[50, 54, 27, 8], [22, 62, 28, 6]]];
   const dms = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf), s = (mf - m) * 60; return `${d}° ${String(m).padStart(2, '0')}′ ${s.toFixed(1).padStart(4, '0')}″ ${v >= 0 ? pos : neg}`; };
-  let zStage = -1, zDur = 8;
-  zv.addEventListener('loadedmetadata', () => { zDur = zv.duration || 8; });
+  let zStage = -1;
   const zc = document.querySelectorAll('.z-cell');
   function zoomUpdate(p) {
-    if (zv.readyState >= 1) { const t = Math.min(zDur - 0.05, p * zDur); if (Math.abs(zv.currentTime - t) > 0.02) zv.currentTime = t; }
+    const f = Math.min(ZN - 1, Math.round(p * (ZN - 1))); if (f !== zFrame) { zFrame = f; zDraw(); }
     const e = 1 - Math.pow(1 - p, 2);
     const lat = 8.7811 + (6.4478 - 8.7811) * e, lon = 1.0 + (3.4723 - 1.0) * e;
     zLL.textContent = `${dms(lat, 'N', 'S')} / ${dms(lon, 'E', 'W')}`;
@@ -216,7 +230,7 @@
     gsap.set('.z-title', { opacity: Math.max(0, 1 - p * 7), y: -p * 160 });
     gsap.set('.z-card', { opacity: Math.max(0, (p - 0.88) * 10), y: (1 - Math.min(1, Math.max(0, (p - 0.88) * 10))) * 16 });
   }
-  ScrollTrigger.create({ trigger: '.zoom', start: 'top top', end: '+=2800', pin: '.zoom-pin', scrub: true, onUpdate: s => zoomUpdate(s.progress) });
+  ScrollTrigger.create({ trigger: '.zoom', start: 'top top', end: () => '+=' + Math.round(innerHeight * (isTouch ? 2.6 : 3.2)), pin: '.zoom-pin', pinSpacing: true, anticipatePin: 1, scrub: isTouch ? 0.3 : true, invalidateOnRefresh: true, onUpdate: s => zoomUpdate(s.progress) });
   zoomUpdate(0);
 
   const mm = gsap.matchMedia();
@@ -232,6 +246,10 @@
     // Container lowers into frame and settles
     gsap.fromTo('.lift-word', { xPercent: -46 }, { xPercent: -54, ease: 'none', scrollTrigger: { trigger: '.lift', start: 'top bottom', end: 'bottom top', scrub: true } });
 
+    // Bento: vehicles drift sideways as the cards pass
+      document.querySelectorAll('[data-px]').forEach(el => gsap.fromTo(el, { xPercent: +el.dataset.px }, { xPercent: -(+el.dataset.px) * 0.4, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
+      // Photos inside cards move slower than the card
+      document.querySelectorAll('[data-py]').forEach(el => gsap.fromTo(el, { yPercent: -(+el.dataset.py) }, { yPercent: +el.dataset.py, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
     // Plane flies across the network section
     gsap.fromTo('.flyer', { x: () => -innerWidth * 0.25, y: 140, rotation: -4 }, { x: () => innerWidth * 1.05, y: -60, rotation: -9, ease: 'none', scrollTrigger: { trigger: '.network', start: 'top 80%', end: 'bottom 20%', scrub: 0.6 } });
     // Section headings and cards rise at different speeds
