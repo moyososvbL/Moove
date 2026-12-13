@@ -77,6 +77,8 @@ button,input{font:inherit;color:inherit}
 .drag-hint{position:absolute;right:8%;bottom:14%;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px;pointer-events:none;transition:opacity .4s}
 .drag-hint::before{content:"";width:28px;height:1px;background:currentColor}
 .stage.dragged .drag-hint{opacity:0}
+.dh-m{display:none}
+@media (pointer:coarse){.dh-m{display:inline}.dh-d{display:none}}
 .stage.ready canvas{opacity:1}
 .stage-fallback{position:absolute;left:12%;top:28%;width:76%;display:none}
 .stage.no3d .stage-fallback{display:block}

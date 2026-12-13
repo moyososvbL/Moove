@@ -212,7 +212,7 @@ function build() {
     st.yaw += (tYaw - st.yaw) * Math.min(1, dt * 6);
 
     if (!drag) { st.dYaw += -st.dYaw * Math.min(1, dt * 1.6); st.dLift += -st.dLift * Math.min(1, dt * 2.2); }
-    st.swing = Math.max(-0.55, Math.min(0.55, st.swing));
+    st.swing = Math.max(-0.38, Math.min(0.38, st.swing));
     pivot.position.y = pivotY + st.drop + st.lift + st.dLift;
     pivot.rotation.z = st.swing;
     pivot.rotation.x = st.swing * 0.35;
@@ -236,8 +236,8 @@ function build() {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
-    st.swingV += dx * 0.0035;
-    st.dYaw = Math.max(-1.2, Math.min(1.2, st.dYaw + dx * 0.006));
+    st.swingV += dx * 0.0022;
+    st.dYaw = Math.max(-1.2, Math.min(1.2, st.dYaw + dx * 0.004));
     if (e.pointerType === 'mouse') st.dLift = Math.max(-0.8, Math.min(0.8, st.dLift - dy * 0.006));
     wake();
   });
